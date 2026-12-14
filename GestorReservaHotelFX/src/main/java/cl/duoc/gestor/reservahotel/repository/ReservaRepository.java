@@ -141,4 +141,25 @@ public class ReservaRepository {
             stmt.executeUpdate();
         }
     }
+
+    public void eliminarHuesped(int huespedId) throws SQLException {
+        String contarReservasSql = "SELECT COUNT(*) FROM reserva WHERE huesped_id = ?";
+        String eliminarSql = "DELETE FROM huesped WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (PreparedStatement countStmt = conn.prepareStatement(contarReservasSql)) {
+                countStmt.setInt(1, huespedId);
+                try (ResultSet rs = countStmt.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        throw new SQLException("El huésped tiene reservas registradas. Elimina primero sus reservas.");
+                    }
+                }
+            }
+
+            try (PreparedStatement deleteStmt = conn.prepareStatement(eliminarSql)) {
+                deleteStmt.setInt(1, huespedId);
+                deleteStmt.executeUpdate();
+            }
+        }
+    }
 }

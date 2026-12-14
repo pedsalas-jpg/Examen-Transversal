@@ -44,6 +44,7 @@
                 <HBox spacing="6" GridPane.rowIndex="0" GridPane.columnIndex="1">
                     <ComboBox fx:id="cbHuesped" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
                     <Button fx:id="btnNuevoHuesped" text="+ Nuevo" onAction="#onNuevoHuesped"/>
+                    <Button fx:id="btnEliminarHuesped" text="Quitar huésped" onAction="#onEliminarHuesped"/>
                 </HBox>
 
                 <Label text="Tipo:" GridPane.rowIndex="0" GridPane.columnIndex="2"/>

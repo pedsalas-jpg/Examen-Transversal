@@ -38,6 +38,9 @@ public class ReservaController {
     private Button btnNuevoHuesped;
 
     @FXML
+    private Button btnEliminarHuesped;
+
+    @FXML
     private ComboBox<String> cbTipo;
 
     @FXML
@@ -156,6 +159,35 @@ public class ReservaController {
                 }
             }
         });
+    }
+
+    @FXML
+    private void onEliminarHuesped() {
+        Huesped seleccionado = cbHuesped.getSelectionModel().getSelectedItem();
+        if (seleccionado == null) {
+            mostrarAlerta("Sin selección", "Selecciona un huésped para eliminarlo.");
+            return;
+        }
+
+        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmacion.setTitle("Confirmar eliminación");
+        confirmacion.setHeaderText(null);
+        confirmacion.setContentText("¿Eliminar al huésped " + seleccionado.getNombre() + " de la base de datos?");
+
+        Optional<ButtonType> respuesta = confirmacion.showAndWait();
+        if (respuesta.isPresent() && respuesta.get() == ButtonType.OK) {
+            try {
+                repositorio.eliminarHuesped(seleccionado.getId());
+                cargarHuespedes();
+                cargarReservas();
+                onLimpiar();
+            } catch (SQLException e) {
+                mostrarAlerta(
+                        "No se pudo eliminar",
+                        "Es posible que este huésped tenga reservas asociadas. Elimina primero sus reservas o revisa el detalle: " + e.getMessage()
+                );
+            }
+        }
     }
 
     @FXML
