@@ -3,25 +3,39 @@ package cl.duoc.gestor.reservahotel.controller;
 import cl.duoc.gestor.reservahotel.exception.ReservaInvalidaException;
 import cl.duoc.gestor.reservahotel.model.Huesped;
 import cl.duoc.gestor.reservahotel.model.Reserva;
+import cl.duoc.gestor.reservahotel.model.ReservaEstandar;
+import cl.duoc.gestor.reservahotel.model.ReservaSuite;
 import cl.duoc.gestor.reservahotel.repository.ReservaRepository;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 
 import java.sql.SQLException;
-import java.util.List;
+import java.util.Optional;
 
 public class ReservaController {
 
+    private static final int TARIFA_BASE = 45000;
+
     @FXML
     private ComboBox<Huesped> cbHuesped;
+
+    @FXML
+    private Button btnNuevoHuesped;
 
     @FXML
     private ComboBox<String> cbTipo;
@@ -33,7 +47,7 @@ public class ReservaController {
     private TextField txtNoches;
 
     @FXML
-    private TextField txtTarifa;
+    private Label lblTarifaInfo;
 
     @FXML
     private TableView<Reserva> tablaReservas;
@@ -53,8 +67,8 @@ public class ReservaController {
     @FXML
     private TableColumn<Reserva, Integer> colTotal;
 
-    private final ReservaRepository repository = new ReservaRepository();
-    private final ObservableList<Reserva> datosReservas = FXCollections.observableArrayList();
+    private final ReservaRepository repositorio = new ReservaRepository();
+    private final ObservableList<Reserva> listaReservas = FXCollections.observableArrayList();
     private Reserva reservaSeleccionada;
 
     @FXML
@@ -62,22 +76,23 @@ public class ReservaController {
         cbTipo.setItems(FXCollections.observableArrayList("ESTANDAR", "SUITE"));
         cbTipo.getSelectionModel().selectFirst();
 
-        colHuesped.setCellValueFactory(cell ->
-                new SimpleStringProperty(cell.getValue().getHuesped().getNombre()));
-        colHabitacion.setCellValueFactory(cell ->
-                new SimpleStringProperty(cell.getValue().getNroHabitacion()));
-        colTipo.setCellValueFactory(cell ->
-                new SimpleStringProperty(cell.getValue().getTipo()));
-        colNoches.setCellValueFactory(cell ->
-                new SimpleIntegerProperty(cell.getValue().getNoches()).asObject());
-        colTotal.setCellValueFactory(cell ->
-                new SimpleIntegerProperty(cell.getValue().calcularTotal()).asObject());
+        colHuesped.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getHuesped().getNombre()));
+        colHabitacion.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getNroHabitacion()));
+        colTipo.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getTipo()));
+        colNoches.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getNoches()).asObject());
+        colTotal.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().calcularTotal()).asObject());
 
-        tablaReservas.setItems(datosReservas);
+        tablaReservas.setItems(listaReservas);
+
         tablaReservas.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             reservaSeleccionada = newVal;
             if (newVal != null) {
-                cargarEnFormulario(newVal);
+                cargarFormularioDesdeReserva(newVal);
             }
         });
 
@@ -86,118 +101,185 @@ public class ReservaController {
     }
 
     @FXML
+    private void onNuevoHuesped() {
+        Dialog<Huesped> dialog = new Dialog<>();
+        dialog.setTitle("Nuevo Huésped");
+        dialog.setHeaderText("Registrar un huésped nuevo para la reserva");
+
+        ButtonType guardarBtnType = new ButtonType("Guardar", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(guardarBtnType, ButtonType.CANCEL);
+
+        TextField txtRut = new TextField();
+        txtRut.setPromptText("Ej: 18.456.789-0");
+
+        TextField txtNombre = new TextField();
+        txtNombre.setPromptText("Ej: Valentina Soto");
+
+        TextField txtTelefono = new TextField();
+        txtTelefono.setPromptText("Ej: +56 9 1234 5678");
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(16));
+        grid.add(new Label("RUT:"), 0, 0);
+        grid.add(txtRut, 1, 0);
+        grid.add(new Label("Nombre:"), 0, 1);
+        grid.add(txtNombre, 1, 1);
+        grid.add(new Label("Teléfono:"), 0, 2);
+        grid.add(txtTelefono, 1, 2);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == guardarBtnType) {
+                try {
+                    return repositorio.crearHuesped(
+                            txtRut.getText(),
+                            txtNombre.getText(),
+                            txtTelefono.getText()
+                    );
+                } catch (Exception e) {
+                    mostrarAlerta("Error al guardar huésped", e.getMessage());
+                }
+            }
+            return null;
+        });
+
+        Optional<Huesped> resultado = dialog.showAndWait();
+        resultado.ifPresent(huespedCreado -> {
+            cargarHuespedes();
+            for (Huesped h : cbHuesped.getItems()) {
+                if (h.getId() == huespedCreado.getId()) {
+                    cbHuesped.getSelectionModel().select(h);
+                    break;
+                }
+            }
+        });
+    }
+
+    @FXML
     private void onCrearReserva() {
         try {
-            Huesped huesped = cbHuesped.getValue();
-            String tipo = cbTipo.getValue();
-            String habitacion = txtHabitacion.getText();
-            int noches = Integer.parseInt(txtNoches.getText().trim());
-            int tarifa = Integer.parseInt(txtTarifa.getText().trim());
-
-            repository.crearReserva(tipo, habitacion, noches, tarifa, huesped);
+            Reserva nueva = construirReservaDesdeFormulario(0);
+            repositorio.crearReserva(nueva);
             cargarReservas();
-            limpiarFormulario();
-            mostrarAlerta(Alert.AlertType.INFORMATION, "Reserva creada", "La reserva se guardó correctamente.");
-        } catch (NumberFormatException e) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Dato numérico inválido", "Noches y tarifa deben ser números enteros.");
-        } catch (ReservaInvalidaException e) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Datos inválidos", e.getMessage());
+            onLimpiar();
+        } catch (IllegalArgumentException | ReservaInvalidaException e) {
+            mostrarAlerta("Datos inválidos", e.getMessage());
         } catch (SQLException e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Error de base de datos", e.getMessage());
+            mostrarAlerta("Error de base de datos", e.getMessage());
         }
     }
 
     @FXML
     private void onActualizarReserva() {
         if (reservaSeleccionada == null) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Sin selección", "Selecciona una reserva en la tabla para editar.");
+            mostrarAlerta("Sin selección", "Selecciona una reserva en la tabla para actualizarla.");
             return;
         }
         try {
-            Huesped huesped = cbHuesped.getValue();
-            String tipo = cbTipo.getValue();
-            String habitacion = txtHabitacion.getText();
-            int noches = Integer.parseInt(txtNoches.getText().trim());
-            int tarifa = Integer.parseInt(txtTarifa.getText().trim());
-
-            repository.actualizarReserva(reservaSeleccionada.getId(), tipo, habitacion, noches, tarifa, huesped);
+            Reserva actualizada = construirReservaDesdeFormulario(reservaSeleccionada.getId());
+            repositorio.actualizarReserva(actualizada);
             cargarReservas();
-            limpiarFormulario();
-            mostrarAlerta(Alert.AlertType.INFORMATION, "Reserva actualizada", "Los cambios se guardaron correctamente.");
-        } catch (NumberFormatException e) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Dato numérico inválido", "Noches y tarifa deben ser números enteros.");
-        } catch (ReservaInvalidaException e) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Datos inválidos", e.getMessage());
+            onLimpiar();
+        } catch (IllegalArgumentException | ReservaInvalidaException e) {
+            mostrarAlerta("Datos inválidos", e.getMessage());
         } catch (SQLException e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Error de base de datos", e.getMessage());
+            mostrarAlerta("Error de base de datos", e.getMessage());
         }
     }
 
     @FXML
     private void onEliminarReserva() {
         if (reservaSeleccionada == null) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Sin selección", "Selecciona una reserva en la tabla para eliminar.");
+            mostrarAlerta("Sin selección", "Selecciona una reserva en la tabla para eliminarla.");
             return;
         }
         try {
-            repository.eliminarReserva(reservaSeleccionada.getId());
+            repositorio.eliminarReserva(reservaSeleccionada.getId());
             cargarReservas();
-            limpiarFormulario();
-            mostrarAlerta(Alert.AlertType.INFORMATION, "Reserva eliminada", "La reserva fue eliminada.");
-        } catch (ReservaInvalidaException e) {
-            mostrarAlerta(Alert.AlertType.WARNING, "Datos inválidos", e.getMessage());
+            onLimpiar();
         } catch (SQLException e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Error de base de datos", e.getMessage());
+            mostrarAlerta("Error de base de datos", e.getMessage());
         }
     }
 
     @FXML
     private void onLimpiar() {
-        limpiarFormulario();
-    }
-
-    private void cargarHuespedes() {
-        try {
-            List<Huesped> huespedes = repository.obtenerHuespedes();
-            cbHuesped.setItems(FXCollections.observableArrayList(huespedes));
-            if (!huespedes.isEmpty()) {
-                cbHuesped.getSelectionModel().selectFirst();
-            }
-        } catch (SQLException e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Error al cargar huéspedes", e.getMessage());
-        }
-    }
-
-    private void cargarReservas() {
-        try {
-            datosReservas.setAll(repository.listarReservas());
-        } catch (SQLException e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Error al cargar reservas", e.getMessage());
-        }
-    }
-
-    private void cargarEnFormulario(Reserva reserva) {
-        cbHuesped.getSelectionModel().select(reserva.getHuesped());
-        cbTipo.getSelectionModel().select(reserva.getTipo());
-        txtHabitacion.setText(reserva.getNroHabitacion());
-        txtNoches.setText(String.valueOf(reserva.getNoches()));
-        txtTarifa.setText(String.valueOf(reserva.getTarifaNoche()));
-    }
-
-    private void limpiarFormulario() {
         reservaSeleccionada = null;
         tablaReservas.getSelectionModel().clearSelection();
         txtHabitacion.clear();
         txtNoches.clear();
-        txtTarifa.clear();
         cbTipo.getSelectionModel().selectFirst();
         if (!cbHuesped.getItems().isEmpty()) {
             cbHuesped.getSelectionModel().selectFirst();
         }
     }
 
-    private void mostrarAlerta(Alert.AlertType tipo, String titulo, String mensaje) {
-        Alert alert = new Alert(tipo);
+    private void cargarHuespedes() {
+        try {
+            cbHuesped.setItems(FXCollections.observableArrayList(repositorio.listarHuespedes()));
+            if (!cbHuesped.getItems().isEmpty() && cbHuesped.getSelectionModel().getSelectedItem() == null) {
+                cbHuesped.getSelectionModel().selectFirst();
+            }
+        } catch (SQLException e) {
+            mostrarAlerta("Error al cargar huéspedes", e.getMessage());
+        }
+    }
+
+    private void cargarReservas() {
+        try {
+            listaReservas.setAll(repositorio.listarReservas());
+        } catch (SQLException | ReservaInvalidaException e) {
+            mostrarAlerta("Error al cargar reservas", e.getMessage());
+        }
+    }
+
+    private void cargarFormularioDesdeReserva(Reserva reserva) {
+        txtHabitacion.setText(reserva.getNroHabitacion());
+        txtNoches.setText(String.valueOf(reserva.getNoches()));
+        cbTipo.getSelectionModel().select(reserva.getTipo());
+
+        for (Huesped h : cbHuesped.getItems()) {
+            if (h.getId() == reserva.getHuesped().getId()) {
+                cbHuesped.getSelectionModel().select(h);
+                break;
+            }
+        }
+    }
+
+    private Reserva construirReservaDesdeFormulario(int id) throws ReservaInvalidaException {
+        Huesped huesped = cbHuesped.getSelectionModel().getSelectedItem();
+        if (huesped == null) {
+            throw new IllegalArgumentException("Debes seleccionar un huésped.");
+        }
+
+        String habitacion = txtHabitacion.getText() == null ? "" : txtHabitacion.getText().trim();
+        if (habitacion.isEmpty()) {
+            throw new IllegalArgumentException("Debes ingresar el número de habitación.");
+        }
+
+        int noches;
+        try {
+            noches = Integer.parseInt(txtNoches.getText().trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Las noches deben ser un número entero válido.");
+        }
+
+        if (noches <= 0) {
+            throw new IllegalArgumentException("Las noches deben ser mayores a cero.");
+        }
+
+        String tipo = cbTipo.getSelectionModel().getSelectedItem();
+        if ("SUITE".equalsIgnoreCase(tipo)) {
+            return new ReservaSuite(id, habitacion, noches, TARIFA_BASE, huesped);
+        }
+        return new ReservaEstandar(id, habitacion, noches, TARIFA_BASE, huesped);
+    }
+
+    private void mostrarAlerta(String titulo, String mensaje) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(titulo);
         alert.setHeaderText(null);
         alert.setContentText(mensaje);

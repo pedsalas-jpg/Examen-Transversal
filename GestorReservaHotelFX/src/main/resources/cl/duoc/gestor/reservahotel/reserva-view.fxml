@@ -41,7 +41,10 @@
                 </columnConstraints>
 
                 <Label text="Huésped:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                <ComboBox fx:id="cbHuesped" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                <HBox spacing="6" GridPane.rowIndex="0" GridPane.columnIndex="1">
+                    <ComboBox fx:id="cbHuesped" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnNuevoHuesped" text="+ Nuevo" onAction="#onNuevoHuesped"/>
+                </HBox>
 
                 <Label text="Tipo:" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
                 <ComboBox fx:id="cbTipo" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
@@ -52,8 +55,10 @@
                 <Label text="Noches:" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
                 <TextField fx:id="txtNoches" promptText="Ej: 2" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
 
-                <Label text="Tarifa / noche:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtTarifa" promptText="Ej: 45000" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                <Label fx:id="lblTarifaInfo"
+                       text="Tarifa: Estándar $45.000 / noche — Suite $60.000 / noche"
+                       style="-fx-text-fill: #555555;"
+                       GridPane.rowIndex="2" GridPane.columnIndex="0" GridPane.columnSpan="4"/>
             </GridPane>
 
             <HBox spacing="10">
